@@ -96,6 +96,67 @@ export default function App() {
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [viewingStartup, setViewingStartup] = useState(null);
   const [showAddRecordModal, setShowAddRecordModal] = useState(false);
+
+  // ---- Mentorship Dashboard ----
+  const MENTORSHIP_FIELDS = [
+    "Mentor", "Expertise", "Industry", "Designation", "Company", "Email",
+    "Phone", "Availability", "Sessions", "Rating", "Assigned Startups", "Upcoming Meetings",
+    "Feedback", "Action Items", "Calendar", "Meeting History", "Recommendations", "Pending Follow-up",
+    "Performance Rating",
+  ];
+  const blankMentorshipForm = MENTORSHIP_FIELDS.reduce((acc, f) => ({ ...acc, [f]: "" }), {});
+  const [mentorshipRecords, setMentorshipRecords] = useState([]);
+  const [showMentorshipModal, setShowMentorshipModal] = useState(false);
+  const [mentorshipForm, setMentorshipForm] = useState(blankMentorshipForm);
+  const [isSavingMentorship, setIsSavingMentorship] = useState(false);
+
+  const fetchMentorshipRecords = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/mentorship-records`, { credentials: "include" });
+      if (response.ok) setMentorshipRecords(await response.json());
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const saveMentorshipRecord = async () => {
+    if (isSavingMentorship) return;
+    if (!mentorshipForm["Mentor"].trim()) {
+      alert("Please enter the Mentor name.");
+      return;
+    }
+    setIsSavingMentorship(true);
+    try {
+      const response = await fetch(`${BASE_URL}/mentorship-records`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(mentorshipForm),
+      });
+      const result = await response.json();
+      if (response.ok) {
+        setShowMentorshipModal(false);
+        setMentorshipForm(blankMentorshipForm);
+        await fetchMentorshipRecords();
+      } else {
+        alert(result.error || "Failed to save");
+      }
+    } catch (error) {
+      alert("Backend Connection Error");
+    } finally {
+      setIsSavingMentorship(false);
+    }
+  };
+
+  const deleteMentorshipRecord = async (id) => {
+    if (!window.confirm("Delete this mentorship record?")) return;
+    try {
+      const response = await fetch(`${BASE_URL}/mentorship-records/${id}`, { method: "DELETE", credentials: "include" });
+      if (response.ok) await fetchMentorshipRecords();
+      else alert("Failed to delete");
+    } catch (error) {
+      alert("Connection error");
+    }
+  };
   const [pitchingStartup, setPitchingStartup] = useState(null);
   const [pitchForm, setPitchForm] = useState({ pitch_date: "", pitch_time: "", pitch_link: "" });
   const [activeView, setActiveView] = useState("dashboard");
@@ -1641,6 +1702,8 @@ export default function App() {
               })}
             </div>
           ))}
+
+          <div className={`nav-item ${activeView === "mentorship" ? "active" : ""}`} onClick={() => { goToView("mentorship"); fetchMentorshipRecords(); }}>🎓 Mentorship</div>
 
           <div className="nav-label">Facilities</div>
           {["coworking", "facility"].map((modKey) => (
@@ -3739,6 +3802,83 @@ export default function App() {
               </table>
             </div>
           </div>
+        )}
+
+        {activeView === "mentorship" && (
+          <div className="card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+              <div className="card-title">Mentorship Dashboard</div>
+              <button
+                onClick={() => setShowMentorshipModal(true)}
+                style={{ background: "#3B6B47", color: "#fff", border: "none", borderRadius: "8px", padding: "10px 18px", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}
+              >
+                + Add New Record
+              </button>
+            </div>
+            <div style={{ overflowX: "auto", width: "100%", marginTop: "1rem" }}>
+              <table className="admin-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+                <thead>
+                  <tr style={{ background: "#F1F1F8", borderBottom: "2px solid #DCDCE7" }}>
+                    <th style={{ padding: "12px" }}>ID</th>
+                    {MENTORSHIP_FIELDS.map((f) => (
+                      <th key={f} style={{ padding: "12px", whiteSpace: "nowrap" }}>{f}</th>
+                    ))}
+                    <th style={{ padding: "12px" }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mentorshipRecords.length === 0 ? (
+                    <tr><td colSpan={MENTORSHIP_FIELDS.length + 2} style={{ padding: "20px", textAlign: "center", color: "#6B6B85" }}>No records yet. Click "+ Add New Record" to begin.</td></tr>
+                  ) : mentorshipRecords.map((r) => (
+                    <tr key={r.id} style={{ borderBottom: "1px solid #EFEFEF" }}>
+                      <td style={{ padding: "12px" }}>{r.id}</td>
+                      {MENTORSHIP_FIELDS.map((f) => (
+                        <td key={f} style={{ padding: "12px", fontWeight: f === "Mentor" ? "bold" : "normal" }}>{r[f] || "—"}</td>
+                      ))}
+                      <td style={{ padding: "12px" }}>
+                        <button onClick={() => deleteMentorshipRecord(r.id)} style={{ padding: "6px 14px", borderRadius: "6px", border: "none", cursor: "pointer", background: "#FFEBEE", color: "#C62828" }}>Delete</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {showMentorshipModal && createPortal(
+          <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+            <div style={{ background: "#FDFCF8", borderRadius: "16px", width: "90%", maxWidth: "700px", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 24px", borderBottom: "1px solid #E6E3D8" }}>
+                <h2 style={{ margin: 0, fontSize: "20px" }}>Add to Mentorship Dashboard</h2>
+                <button onClick={() => setShowMentorshipModal(false)} style={{ background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: "#6B6B6B" }}>✕</button>
+              </div>
+              <div style={{ padding: "20px 24px", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
+                {MENTORSHIP_FIELDS.map((f) => (
+                  <div key={f} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <label style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
+                      {f}{f === "Mentor" && <span style={{ color: "red" }}> *</span>}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={`Enter ${f}...`}
+                      value={mentorshipForm[f]}
+                      onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f]: e.target.value })}
+                      disabled={isSavingMentorship}
+                      style={{ padding: "10px 12px", borderRadius: "8px", border: "1px solid #DAD6C4", background: "#F4F1E6", fontSize: "13px" }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", padding: "16px 24px", borderTop: "1px solid #E6E3D8" }}>
+                <button onClick={() => { setShowMentorshipModal(false); setMentorshipForm(blankMentorshipForm); }} style={{ padding: "10px 20px", borderRadius: "8px", border: "1px solid #DAD6C4", background: "#F4F1E6", cursor: "pointer", fontWeight: "bold" }}>Cancel</button>
+                <button onClick={saveMentorshipRecord} disabled={isSavingMentorship} style={{ padding: "10px 20px", borderRadius: "8px", border: "none", background: "#3B6B47", color: "#fff", cursor: "pointer", fontWeight: "bold", opacity: isSavingMentorship ? 0.7 : 1 }}>
+                  {isSavingMentorship ? "Saving..." : "Save Record"}
+                </button>
+              </div>
+            </div>
+          </div>
+          , document.body
         )}
 
         {showAddRecordModal && createPortal(
