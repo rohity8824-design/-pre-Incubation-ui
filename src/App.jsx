@@ -3810,7 +3810,7 @@ export default function App() {
               <div className="card-title">Mentorship Dashboard</div>
               <button
                 onClick={() => setShowMentorshipModal(true)}
-                style={{ background: "#3B6B47", color: "#fff", border: "none", borderRadius: "8px", padding: "10px 18px", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}
+                style={{ background: "#6C5CE7", color: "#fff", border: "none", borderRadius: "8px", padding: "10px 18px", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}
               >
                 + Add New Record
               </button>
@@ -3847,32 +3847,49 @@ export default function App() {
         )}
 
         {showMentorshipModal && createPortal(
-          <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-            <div style={{ background: "#FDFCF8", borderRadius: "16px", width: "90%", maxWidth: "700px", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 24px", borderBottom: "1px solid #E6E3D8" }}>
-                <h2 style={{ margin: 0, fontSize: "20px" }}>Add to Mentorship Dashboard</h2>
-                <button onClick={() => setShowMentorshipModal(false)} style={{ background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: "#6B6B6B" }}>✕</button>
+          <div className="modal-overlay" style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+            <div className="modal-content" style={{ background: "#FFF", borderRadius: "12px", padding: "2rem", width: "80%", maxHeight: "88vh", overflowY: "auto", position: "relative" }}>
+              <button
+                onClick={() => setShowMentorshipModal(false)}
+                style={{ position: "absolute", top: "16px", right: "16px", background: "#F1F1F8", border: "none", borderRadius: "50%", width: "32px", height: "32px", cursor: "pointer", fontSize: "16px", fontWeight: "bold" }}
+              >
+                ✕
+              </button>
+
+              <div className="card-title">Add to Mentorship Dashboard</div>
+
+              <div className="card-head">
+                <div className="num" style={{background:"#6C5CE7"}}>1</div>
+                <div><h3>Mentor Details</h3><p>Fill in the mentor's information</p></div>
               </div>
-              <div style={{ padding: "20px 24px", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
+              <div className="form-grid">
                 {MENTORSHIP_FIELDS.map((f) => (
-                  <div key={f} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <label style={{ fontSize: "12px", fontWeight: "bold", color: "#555" }}>
-                      {f}{f === "Mentor" && <span style={{ color: "red" }}> *</span>}
-                    </label>
+                  <div className="form-field" key={f}>
+                    <label>{f}{f === "Mentor" && <span style={{ color: "red" }}> *</span>}</label>
                     <input
                       type="text"
                       placeholder={`Enter ${f}...`}
                       value={mentorshipForm[f]}
                       onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f]: e.target.value })}
                       disabled={isSavingMentorship}
-                      style={{ padding: "10px 12px", borderRadius: "8px", border: "1px solid #DAD6C4", background: "#F4F1E6", fontSize: "13px" }}
                     />
                   </div>
                 ))}
               </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", padding: "16px 24px", borderTop: "1px solid #E6E3D8" }}>
-                <button onClick={() => { setShowMentorshipModal(false); setMentorshipForm(blankMentorshipForm); }} style={{ padding: "10px 20px", borderRadius: "8px", border: "1px solid #DAD6C4", background: "#F4F1E6", cursor: "pointer", fontWeight: "bold" }}>Cancel</button>
-                <button onClick={saveMentorshipRecord} disabled={isSavingMentorship} style={{ padding: "10px 20px", borderRadius: "8px", border: "none", background: "#3B6B47", color: "#fff", cursor: "pointer", fontWeight: "bold", opacity: isSavingMentorship ? 0.7 : 1 }}>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", marginTop: "1.5rem" }}>
+                <button
+                  onClick={() => { setShowMentorshipModal(false); setMentorshipForm(blankMentorshipForm); }}
+                  style={{ padding: "12px 22px", borderRadius: "8px", border: "1px solid #DCDCE7", background: "#F1F1F8", cursor: "pointer", fontWeight: "bold" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="submit-btn"
+                  onClick={saveMentorshipRecord}
+                  disabled={isSavingMentorship}
+                  style={{ width: "auto", marginTop: 0, opacity: isSavingMentorship ? 0.7 : 1 }}
+                >
                   {isSavingMentorship ? "Saving..." : "Save Record"}
                 </button>
               </div>
