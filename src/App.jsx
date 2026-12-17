@@ -1682,6 +1682,36 @@ export default function App() {
           <p>{isFormOnly ? "Student / Employee Application Portal" : "AIC Startup Portal — Application & Review Dashboard"}</p>
         </div>
 
+        {!isFormOnly && !isLoggedIn && !checkingAuth && (
+          <div className="card">
+            <div className="card-title">Admin Login</div>
+            <form onSubmit={handleLogin} style={{maxWidth: "320px", display: "flex", flexDirection: "column", gap: "12px", padding: "1rem"}}>
+              <div className="form-field">
+                <label>Username</label>
+                <input
+                  type="text"
+                  placeholder="Enter admin username"
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({...loginForm, username: e.target.value})}
+                  style={{ padding: "8px 12px", borderRadius: "6px", border: "1px solid #DCDCE7" }}
+                />
+              </div>
+              <div className="form-field">
+                <label>Password</label>
+                <input
+                  type="password"
+                  placeholder="Enter password"
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm({...loginForm, password: e.target.value})}
+                  style={{ padding: "8px 12px", borderRadius: "6px", border: "1px solid #DCDCE7" }}
+                />
+              </div>
+              {loginError && <p style={{ fontSize: "12px", color: "#FF4D8D" }}>{loginError}</p>}
+              <button type="submit" className="submit-btn" style={{ marginTop: "6px" }}>Login as Admin</button>
+            </form>
+          </div>
+        )}
+
         {activeView === "dashboard" && isLoggedIn && (() => {
           const mc = moduleCounts;
           const cardColors = { pre: "#6C5CE7", inc: "#FF6B35", intern: "#F5A623", events: "#FF4D8D", mou: "#00B894", aim: "#6C5CE7", sisfs: "#FF6B35", cowork: "#00B894", facility: "#6C5CE7" };
