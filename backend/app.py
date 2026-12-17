@@ -1231,6 +1231,63 @@ def toggle_past_intern(id):
     conn.close()
     return jsonify({"message": "Updated", "is_past_intern": new_val}), 200
 
+# ---------------- Mentorship Dashboard records ----------------
+def ensure_mentorship_table():
+    conn = get_db_connection()
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS mentorship_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            data TEXT,
+            created_at TEXT
+        )
+    ''')
+    conn.commit()
+    conn.close()
+
+@app.route('/mentorship-records', methods=['GET'])
+@login_required
+def get_mentorship_records():
+    conn = get_db_connection()
+    rows = conn.execute("SELECT * FROM mentorship_records ORDER BY id DESC").fetchall()
+    conn.close()
+    result = []
+    for r in rows:
+        try:
+            record = json.loads(r["data"] or "{}")
+        except Exception:
+            record = {}
+        record["id"] = r["id"]
+        record["created_at"] = r["created_at"]
+        result.append(record)
+    return jsonify(result), 200
+
+@app.route('/mentorship-records', methods=['POST'])
+@login_required
+def add_mentorship_record():
+    payload = request.get_json(silent=True) or {}
+    if not str(payload.get("Mentor", "")).strip():
+        return jsonify({"error": "Mentor name is required"}), 400
+    clean = {str(k): str(v) for k, v in payload.items() if k != "id"}
+    conn = get_db_connection()
+    cursor = conn.execute(
+        "INSERT INTO mentorship_records (data, created_at) VALUES (?, ?)",
+        (json.dumps(clean), datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    )
+    new_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return jsonify({"message": "Mentorship record saved", "id": new_id}), 200
+
+@app.route('/mentorship-records/<int:id>', methods=['DELETE'])
+@login_required
+def delete_mentorship_record(id):
+    conn = get_db_connection()
+    conn.execute("DELETE FROM mentorship_records WHERE id = ?", (id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"message": "Deleted"}), 200
+
+ensure_mentorship_table()
 ensure_startup_crm_table()
 ensure_startup_crm_extra_columns()
 ensure_founder_crm_table()
