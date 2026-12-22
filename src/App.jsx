@@ -3965,9 +3965,15 @@ export default function App() {
                       {f.options && <span style={{ fontWeight: "normal", color: "#8A8AA3" }}> (Select up to 1 option)</span>}
                     </label>
                     {f.options ? (
-                      <div style={{ marginTop: "6px" }}>
+                      <div style={{ marginTop: "6px", textAlign: "left" }}>
                         {f.options.map((opt) => (
-                          <label key={opt} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px", fontWeight: "normal" }}>
+                          <div key={opt} style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "10px", marginBottom: "8px", width: "100%", textAlign: "left" }}>
+                            <span
+                              onClick={() => !isSavingMentorship && setMentorshipForm({ ...mentorshipForm, [f.key]: opt })}
+                              style={{ fontSize: "14px", fontWeight: "normal", cursor: "pointer" }}
+                            >
+                              {opt}
+                            </span>
                             <input
                               type="radio"
                               name={f.key}
@@ -3975,9 +3981,9 @@ export default function App() {
                               checked={mentorshipForm[f.key] === opt}
                               onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f.key]: e.target.value })}
                               disabled={isSavingMentorship}
+                              style={{ width: "auto", height: "auto", flex: "none", margin: 0, padding: 0, background: "transparent", boxShadow: "none", border: "none" }}
                             />
-                            {opt}
-                          </label>
+                          </div>
                         ))}
                       </div>
                     ) : (
@@ -4010,17 +4016,23 @@ export default function App() {
                   {startupOptionNames.length === 0 ? (
                     <p style={{ fontSize: "13px", color: "#6B6B85", margin: "6px 0 0 0" }}>No startups available to assign yet.</p>
                   ) : (
-                    <div style={{ marginTop: "6px", display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
+                    <div style={{ marginTop: "6px", display: "flex", flexWrap: "wrap", gap: "8px 24px", justifyContent: "flex-start", textAlign: "left" }}>
                       {startupOptionNames.map((nm, idx) => (
-                        <label key={`${nm}-${idx}`} style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: "normal" }}>
+                        <div key={`${nm}-${idx}`} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <span
+                            onClick={() => !isSavingMentorship && setMentorshipAssigned((prev) => prev.includes(nm) ? prev.filter((v) => v !== nm) : [...prev, nm])}
+                            style={{ fontSize: "14px", fontWeight: "normal", cursor: "pointer" }}
+                          >
+                            {nm}
+                          </span>
                           <input
                             type="checkbox"
                             checked={mentorshipAssigned.includes(nm)}
                             onChange={() => setMentorshipAssigned((prev) => prev.includes(nm) ? prev.filter((v) => v !== nm) : [...prev, nm])}
                             disabled={isSavingMentorship}
+                            style={{ width: "auto", height: "auto", flex: "none", margin: 0, padding: 0, background: "transparent", boxShadow: "none", border: "none" }}
                           />
-                          {nm}
-                        </label>
+                        </div>
                       ))}
                     </div>
                   )}
