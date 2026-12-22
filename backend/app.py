@@ -1261,22 +1261,70 @@ def get_mentorship_records():
         result.append(record)
     return jsonify(result), 200
 
+MENTORSHIP_REQUIRED = [
+    "Name", "Email", "Contact Number", "Age", "Location", "Educational Qualification",
+    "Areas of Expertise", "Sectors of Interest", "Current Position and Organization",
+    "Currently Serving as Mentor", "Statement of Purpose", "Total Professional Experience",
+    "Mentoring Experience", "Further Details", "Mentoring Style", "LinkedIn Profile Link",
+]
+
 @app.route('/mentorship-records', methods=['POST'])
 @login_required
 def add_mentorship_record():
-    payload = request.get_json(silent=True) or {}
-    if not str(payload.get("Mentor", "")).strip():
-        return jsonify({"error": "Mentor name is required"}), 400
-    clean = {str(k): str(v) for k, v in payload.items() if k != "id"}
+    try:
+        form = request.form
+        missing = [k for k in MENTORSHIP_REQUIRED if not (form.get(k) or '').strip()]
+        if missing:
+            return jsonify({"error": f"These fields are required: {', '.join(missing)}"}), 400
+
+        email = form.get("Email").strip()
+        if not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", email):
+            return jsonify({"error": "Please provide a valid Email address"}), 400
+
+        profile = request.files.get('profile')
+        if not profile or not profile.filename:
+            return jsonify({"error": "Please upload your Profile"}), 400
+
+        folder = os.path.join(app.config['UPLOAD_FOLDER'], 'mentorship_files')
+        os.makedirs(folder, exist_ok=True)
+        profile_filename = secure_filename(
+            f"{form.get('Name').strip()}_profile_{datetime.now().strftime('%Y%m%d%H%M%S')}_{profile.filename}"
+        )
+        profile.save(os.path.join(folder, profile_filename))
+
+        clean = {k: (form.get(k) or '').strip() for k in MENTORSHIP_REQUIRED}
+        clean["Assigned Startups"] = (form.get("Assigned Startups") or '').strip()
+        clean["profile_filename"] = profile_filename
+
+        created_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        conn = get_db_connection()
+        cursor = conn.execute(
+            "INSERT INTO mentorship_records (data, created_at) VALUES (?, ?)",
+            (json.dumps(clean), created_at)
+        )
+        new_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return jsonify({"message": "Mentorship record saved", "id": new_id, "created_at": created_at}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/mentorship-records/<int:id>/profile', methods=['GET'])
+@login_required
+def download_mentorship_profile(id):
     conn = get_db_connection()
-    cursor = conn.execute(
-        "INSERT INTO mentorship_records (data, created_at) VALUES (?, ?)",
-        (json.dumps(clean), datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
-    )
-    new_id = cursor.lastrowid
-    conn.commit()
+    row = conn.execute("SELECT data FROM mentorship_records WHERE id = ?", (id,)).fetchone()
     conn.close()
-    return jsonify({"message": "Mentorship record saved", "id": new_id}), 200
+    if not row:
+        return jsonify({"error": "Record not found"}), 404
+    try:
+        filename = json.loads(row["data"] or "{}").get("profile_filename")
+    except Exception:
+        filename = None
+    if not filename:
+        return jsonify({"error": "File not found"}), 404
+    folder = os.path.join(app.config['UPLOAD_FOLDER'], 'mentorship_files')
+    return send_from_directory(folder, filename, as_attachment=True)
 
 @app.route('/mentorship-records/<int:id>', methods=['DELETE'])
 @login_required
