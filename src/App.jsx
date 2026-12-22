@@ -99,16 +99,43 @@ export default function App() {
 
   // ---- Mentorship Dashboard ----
   const MENTORSHIP_FIELDS = [
-    "Mentor", "Expertise", "Industry", "Designation", "Company", "Email",
-    "Phone", "Availability", "Sessions", "Rating", "Assigned Startups", "Upcoming Meetings",
-    "Feedback", "Action Items", "Calendar", "Meeting History", "Recommendations", "Pending Follow-up",
-    "Performance Rating",
+    { key: "Name", label: "Name", max: 30, placeholder: "Enter Your Name" },
+    { key: "Email", label: "Email", type: "email", placeholder: "Enter Your Email" },
+    { key: "Contact Number", label: "Contact Number", type: "tel" },
+    { key: "Age", label: "Age", type: "number" },
+    { key: "Location", label: "Location (City/Town, State, Country)", max: 250 },
+    { key: "Educational Qualification", label: "Educational qualification", max: 30 },
+    { key: "Areas of Expertise", label: "Area/s of Expertise", max: 30 },
+    { key: "Sectors of Interest", label: "Sector/s of Interest", max: 30 },
+    { key: "Current Position and Organization", label: "Current Position and Organization", max: 30 },
+    { key: "Currently Serving as Mentor", label: "Are you currently serving as a mentor in any organization, institution, incubator, or startup ecosystem?", options: ["Yes", "No"] },
+    { key: "Statement of Purpose", label: "Statement of Purpose for Joining as Mentor", max: 250, placeholder: "Why do you wish to join as a mentor?" },
+    { key: "Total Professional Experience", label: "Total Professional Experience (in years)", max: 250 },
+    { key: "Mentoring Experience", label: "Mentoring Experience in the Startup Ecosystem (in years)", max: 250 },
+    { key: "Further Details", label: "Any further details you would like to share", max: 200 },
+    { key: "Mentoring Style", label: "What style of mentoring do you prefer??", options: [
+      "Venture Mentors - Guide startups through dedicated one-on-one mentorship.",
+      "Cohort Mentors - Lead workshops, masterclasses, and cohort learning sessions.",
+      "Both",
+    ] },
+    { key: "LinkedIn Profile Link", label: "LinkedIn Profile Link", max: 250 },
   ];
-  const blankMentorshipForm = MENTORSHIP_FIELDS.reduce((acc, f) => ({ ...acc, [f]: "" }), {});
+  const blankMentorshipForm = MENTORSHIP_FIELDS.reduce((acc, f) => ({ ...acc, [f.key]: "" }), {});
   const [mentorshipRecords, setMentorshipRecords] = useState([]);
   const [showMentorshipModal, setShowMentorshipModal] = useState(false);
   const [mentorshipForm, setMentorshipForm] = useState(blankMentorshipForm);
+  const [mentorshipAssigned, setMentorshipAssigned] = useState([]);
+  const [mentorshipProfile, setMentorshipProfile] = useState(null);
   const [isSavingMentorship, setIsSavingMentorship] = useState(false);
+  const [viewingMentor, setViewingMentor] = useState(null);
+  const [mentorJustSubmitted, setMentorJustSubmitted] = useState(false);
+  const mentorPrintRef = useRef(null);
+
+  const resetMentorshipForm = () => {
+    setMentorshipForm(blankMentorshipForm);
+    setMentorshipAssigned([]);
+    setMentorshipProfile(null);
+  };
 
   const fetchMentorshipRecords = async () => {
     try {
@@ -121,22 +148,44 @@ export default function App() {
 
   const saveMentorshipRecord = async () => {
     if (isSavingMentorship) return;
-    if (!mentorshipForm["Mentor"].trim()) {
-      alert("Please enter the Mentor name.");
+    for (const f of MENTORSHIP_FIELDS) {
+      if (!String(mentorshipForm[f.key] || "").trim()) {
+        alert(`Please fill: ${f.label}`);
+        return;
+      }
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mentorshipForm["Email"].trim())) {
+      alert("Please enter a valid Email address.");
+      return;
+    }
+    if (!mentorshipProfile) {
+      alert("Please upload your Profile.");
       return;
     }
     setIsSavingMentorship(true);
     try {
+      const data = new FormData();
+      MENTORSHIP_FIELDS.forEach((f) => data.append(f.key, mentorshipForm[f.key].trim()));
+      data.append("Assigned Startups", mentorshipAssigned.join(", "));
+      data.append("profile", mentorshipProfile);
+
       const response = await fetch(`${BASE_URL}/mentorship-records`, {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mentorshipForm),
+        method: "POST", credentials: "include", body: data,
       });
       const result = await response.json();
       if (response.ok) {
+        const saved = {
+          id: result.id,
+          created_at: result.created_at,
+          ...mentorshipForm,
+          "Assigned Startups": mentorshipAssigned.join(", "),
+          profile_filename: mentorshipProfile.name,
+        };
         setShowMentorshipModal(false);
-        setMentorshipForm(blankMentorshipForm);
+        resetMentorshipForm();
         await fetchMentorshipRecords();
+        setMentorJustSubmitted(true);
+        setViewingMentor(saved);
       } else {
         alert(result.error || "Failed to save");
       }
@@ -157,6 +206,41 @@ export default function App() {
       alert("Connection error");
     }
   };
+
+  const handleSaveMentorPDF = async () => {
+    const element = mentorPrintRef.current;
+    if (!element) return;
+    const canvas = await html2canvas(element, {
+      scale: 2, useCORS: true,
+      ignoreElements: (el) => el.classList && el.classList.contains('no-print'),
+    });
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = pageWidth;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    let heightLeft = imgHeight;
+    let position = 0;
+    pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+    pdf.save(`${viewingMentor?.["Name"] || "mentor"}_mentor_application.pdf`);
+  };
+
+  const mentorNumberPill = (n) => (
+    <span style={{ display: "inline-block", border: "1px solid #6C5CE7", color: "#6C5CE7", borderRadius: "6px", padding: "0 8px", marginRight: "8px", fontSize: "12px", fontWeight: "bold" }}>{n}</span>
+  );
+
+  const startupOptionNames = startups
+    .filter((x) => x.status !== "Rejected")
+    .map((x) => x.startup_name || x.startupName || x.name)
+    .filter(Boolean);
   const [pitchingStartup, setPitchingStartup] = useState(null);
   const [pitchForm, setPitchForm] = useState({ pitch_date: "", pitch_time: "", pitch_link: "" });
   const [activeView, setActiveView] = useState("dashboard");
@@ -2480,10 +2564,10 @@ export default function App() {
                     <tr><td colSpan="4" style={{ padding: "20px", textAlign: "center", color: "#6B6B85" }}>No graduated startups yet.</td></tr>
                   ) : startups.filter((s) => s.status === "Approved").map((s) => (
                     <tr key={s.id} style={{ borderBottom: "1px solid #EFEFEF" }}>
-                      <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startupName}</td>
+                      <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startup_name || s.startupName}</td>
                       <td style={{ padding: "12px" }}>{s.name}</td>
                       <td style={{ padding: "12px" }}><span className="badge-sector">{s.sector}</span></td>
-                      <td style={{ padding: "12px" }}>{s.startupStage}</td>
+                      <td style={{ padding: "12px" }}>{s.startup_stage || s.startupStage}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -2680,7 +2764,7 @@ export default function App() {
                         const filteredStartups = startups.filter((s) => {
                           const q = startupSearch.trim().toLowerCase();
                           const matchesSearch = q === "" ||
-                            (s.startupName || "").toLowerCase().includes(q) ||
+                            ((s.startup_name || s.startupName) || "").toLowerCase().includes(q) ||
                             (s.name || "").toLowerCase().includes(q) ||
                             (s.email || "").toLowerCase().includes(q);
                           const matchesSector = startupSectorFilter === "" || s.sector === startupSectorFilter;
@@ -2699,10 +2783,10 @@ export default function App() {
                         return filteredStartups.map((s) => (
                         <tr key={s.id} style={{ borderBottom: "1px solid #EFEFEF" }}>
                           <td style={{ padding: "12px" }}>{s.id}</td>
-                          <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startupName}</td>
+                          <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startup_name || s.startupName}</td>
                           <td style={{ padding: "12px" }}>{s.name}</td>
                           <td style={{ padding: "12px" }}><span className="badge-sector">{s.sector}</span></td>
-                          <td style={{ padding: "12px" }}>{s.startupStage}</td>
+                          <td style={{ padding: "12px" }}>{s.startup_stage || s.startupStage}</td>
                           <td style={{ padding: "12px" }}>
                             <span className={`status-pill ${s.status?.toLowerCase()}`} style={{
                               padding: "4px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "bold",
@@ -3325,7 +3409,7 @@ export default function App() {
                         const filteredStartups = startups.filter((s) => {
                           const q = startupSearch.trim().toLowerCase();
                           const matchesSearch = q === "" ||
-                            (s.startupName || "").toLowerCase().includes(q) ||
+                            ((s.startup_name || s.startupName) || "").toLowerCase().includes(q) ||
                             (s.name || "").toLowerCase().includes(q) ||
                             (s.email || "").toLowerCase().includes(q);
                           const matchesSector = startupSectorFilter === "" || s.sector === startupSectorFilter;
@@ -3344,10 +3428,10 @@ export default function App() {
                         return filteredStartups.map((s) => (
                         <tr key={s.id} style={{ borderBottom: "1px solid #EFEFEF" }}>
                           <td style={{ padding: "12px" }}>{s.id}</td>
-                          <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startupName}</td>
+                          <td style={{ padding: "12px", fontWeight: "bold" }}>{s.startup_name || s.startupName}</td>
                           <td style={{ padding: "12px" }}>{s.name}</td>
                           <td style={{ padding: "12px" }}><span className="badge-sector">{s.sector}</span></td>
-                          <td style={{ padding: "12px" }}>{s.startupStage}</td>
+                          <td style={{ padding: "12px" }}>{s.startup_stage || s.startupStage}</td>
                           <td style={{ padding: "12px" }}>
                             <span className={`status-pill ${s.status?.toLowerCase()}`} style={{
                               padding: "4px 8px", borderRadius: "12px", fontSize: "12px", fontWeight: "bold",
@@ -3820,22 +3904,37 @@ export default function App() {
                 <thead>
                   <tr style={{ background: "#F1F1F8", borderBottom: "2px solid #DCDCE7" }}>
                     <th style={{ padding: "12px" }}>ID</th>
-                    {MENTORSHIP_FIELDS.map((f) => (
-                      <th key={f} style={{ padding: "12px", whiteSpace: "nowrap" }}>{f}</th>
-                    ))}
-                    <th style={{ padding: "12px" }}>Action</th>
+                    <th style={{ padding: "12px" }}>Name</th>
+                    <th style={{ padding: "12px" }}>Email</th>
+                    <th style={{ padding: "12px" }}>Contact</th>
+                    <th style={{ padding: "12px" }}>Area/s of Expertise</th>
+                    <th style={{ padding: "12px" }}>Position & Organization</th>
+                    <th style={{ padding: "12px" }}>Mentoring Style</th>
+                    <th style={{ padding: "12px" }}>Assigned Startups</th>
+                    <th style={{ padding: "12px" }}>Profile</th>
+                    <th style={{ padding: "12px" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {mentorshipRecords.length === 0 ? (
-                    <tr><td colSpan={MENTORSHIP_FIELDS.length + 2} style={{ padding: "20px", textAlign: "center", color: "#6B6B85" }}>No records yet. Click "+ Add New Record" to begin.</td></tr>
+                    <tr><td colSpan="10" style={{ padding: "20px", textAlign: "center", color: "#6B6B85" }}>No records yet. Click "+ Add New Record" to begin.</td></tr>
                   ) : mentorshipRecords.map((r) => (
                     <tr key={r.id} style={{ borderBottom: "1px solid #EFEFEF" }}>
                       <td style={{ padding: "12px" }}>{r.id}</td>
-                      {MENTORSHIP_FIELDS.map((f) => (
-                        <td key={f} style={{ padding: "12px", fontWeight: f === "Mentor" ? "bold" : "normal" }}>{r[f] || "—"}</td>
-                      ))}
+                      <td style={{ padding: "12px", fontWeight: "bold" }}>{r["Name"] || r["Mentor"] || "—"}</td>
+                      <td style={{ padding: "12px" }}>{r["Email"] || "—"}</td>
+                      <td style={{ padding: "12px" }}>{r["Contact Number"] || r["Phone"] || "—"}</td>
+                      <td style={{ padding: "12px" }}>{r["Areas of Expertise"] || r["Expertise"] || "—"}</td>
+                      <td style={{ padding: "12px" }}>{r["Current Position and Organization"] || "—"}</td>
+                      <td style={{ padding: "12px" }}>{(r["Mentoring Style"] || "—").split(" - ")[0]}</td>
+                      <td style={{ padding: "12px" }}>{r["Assigned Startups"] || "—"}</td>
                       <td style={{ padding: "12px" }}>
+                        {r.profile_filename ? (
+                          <a href={`${BASE_URL}/mentorship-records/${r.id}/profile`} target="_blank" rel="noreferrer">Download</a>
+                        ) : "—"}
+                      </td>
+                      <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                        <button onClick={() => { setMentorJustSubmitted(false); setViewingMentor(r); }} style={{ padding: "6px 14px", borderRadius: "6px", border: "none", cursor: "pointer", background: "#E8EAFF", color: "#3F34B5", marginRight: "6px" }}>View</button>
                         <button onClick={() => deleteMentorshipRecord(r.id)} style={{ padding: "6px 14px", borderRadius: "6px", border: "none", cursor: "pointer", background: "#FFEBEE", color: "#C62828" }}>Delete</button>
                       </td>
                     </tr>
@@ -3858,28 +3957,79 @@ export default function App() {
 
               <div className="card-title">Add to Mentorship Dashboard</div>
 
-              <div className="card-head">
-                <div className="num" style={{background:"#6C5CE7"}}>1</div>
-                <div><h3>Mentor Details</h3><p>Fill in the mentor's information</p></div>
-              </div>
               <div className="form-grid">
-                {MENTORSHIP_FIELDS.map((f) => (
-                  <div className="form-field" key={f}>
-                    <label>{f}{f === "Mentor" && <span style={{ color: "red" }}> *</span>}</label>
-                    <input
-                      type="text"
-                      placeholder={`Enter ${f}...`}
-                      value={mentorshipForm[f]}
-                      onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f]: e.target.value })}
-                      disabled={isSavingMentorship}
-                    />
+                {MENTORSHIP_FIELDS.map((f, i) => (
+                  <div className="form-field" key={f.key} style={f.options || (f.max && f.max >= 200) ? { gridColumn: "1 / -1" } : undefined}>
+                    <label>
+                      {mentorNumberPill(i + 1)}{f.label} <span style={{ color: "red" }}>*</span>
+                      {f.options && <span style={{ fontWeight: "normal", color: "#8A8AA3" }}> (Select up to 1 option)</span>}
+                    </label>
+                    {f.options ? (
+                      <div style={{ marginTop: "6px" }}>
+                        {f.options.map((opt) => (
+                          <label key={opt} style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px", fontWeight: "normal" }}>
+                            <input
+                              type="radio"
+                              name={f.key}
+                              value={opt}
+                              checked={mentorshipForm[f.key] === opt}
+                              onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f.key]: e.target.value })}
+                              disabled={isSavingMentorship}
+                            />
+                            {opt}
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <input
+                          type={f.type || "text"}
+                          placeholder={f.placeholder || ""}
+                          maxLength={f.max}
+                          value={mentorshipForm[f.key]}
+                          onChange={(e) => setMentorshipForm({ ...mentorshipForm, [f.key]: e.target.value })}
+                          disabled={isSavingMentorship}
+                        />
+                        {f.max && (
+                          <div style={{ fontSize: "10px", color: "#8A8AA3", textAlign: "right", marginTop: "2px" }}>
+                            {f.max - mentorshipForm[f.key].length} character(s) remaining
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 ))}
+
+                <div className="form-field" style={{ gridColumn: "1 / -1" }}>
+                  <label>{mentorNumberPill(MENTORSHIP_FIELDS.length + 1)}Upload your Profile here <span style={{ color: "red" }}>*</span></label>
+                  <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" disabled={isSavingMentorship} onChange={(e) => setMentorshipProfile(e.target.files[0] || null)} />
+                </div>
+
+                <div className="form-field" style={{ gridColumn: "1 / -1" }}>
+                  <label>{mentorNumberPill(MENTORSHIP_FIELDS.length + 2)}Assigned Startups</label>
+                  {startupOptionNames.length === 0 ? (
+                    <p style={{ fontSize: "13px", color: "#6B6B85", margin: "6px 0 0 0" }}>No startups available to assign yet.</p>
+                  ) : (
+                    <div style={{ marginTop: "6px", display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
+                      {startupOptionNames.map((nm, idx) => (
+                        <label key={`${nm}-${idx}`} style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: "normal" }}>
+                          <input
+                            type="checkbox"
+                            checked={mentorshipAssigned.includes(nm)}
+                            onChange={() => setMentorshipAssigned((prev) => prev.includes(nm) ? prev.filter((v) => v !== nm) : [...prev, nm])}
+                            disabled={isSavingMentorship}
+                          />
+                          {nm}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", marginTop: "1.5rem" }}>
                 <button
-                  onClick={() => { setShowMentorshipModal(false); setMentorshipForm(blankMentorshipForm); }}
+                  onClick={() => { setShowMentorshipModal(false); resetMentorshipForm(); }}
                   style={{ padding: "12px 22px", borderRadius: "8px", border: "1px solid #DCDCE7", background: "#F1F1F8", cursor: "pointer", fontWeight: "bold" }}
                 >
                   Cancel
@@ -3890,8 +4040,51 @@ export default function App() {
                   disabled={isSavingMentorship}
                   style={{ width: "auto", marginTop: 0, opacity: isSavingMentorship ? 0.7 : 1 }}
                 >
-                  {isSavingMentorship ? "Saving..." : "Save Record"}
+                  {isSavingMentorship ? "Submitting..." : "Submit"}
                 </button>
+              </div>
+            </div>
+          </div>
+          , document.body
+        )}
+
+        {viewingMentor && createPortal(
+          <div className="modal-overlay" style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.5)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+            <div className="modal-content" ref={mentorPrintRef} style={{ background: "#FFF", borderRadius: "12px", padding: "2rem", width: "90%", maxWidth: "720px", maxHeight: "88vh", overflowY: "auto", position: "relative" }}>
+
+              <div className="modal-branding-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #6C5CE7", paddingBottom: "16px", marginBottom: "20px" }}>
+                <img src={`${window.location.origin}/aic-logo.png`} alt="AIC MUJ" style={{ height: "65px", width: "auto", objectFit: "contain" }} />
+                <img src={`${window.location.origin}/manipal-logo.png`} alt="Manipal University Jaipur" style={{ height: "55px", width: "auto", objectFit: "contain" }} />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                <h2 style={{ margin: 0 }}>Mentor Application</h2>
+                <div className="no-print">
+                  <button className="btn-print" onClick={() => window.print()} style={{ marginRight: "8px" }}>Print</button>
+                  <button className="btn-print" onClick={handleSaveMentorPDF} style={{ marginRight: "8px" }}>Save PDF</button>
+                  <button className="btn-close" onClick={() => { setViewingMentor(null); setMentorJustSubmitted(false); }}>✕</button>
+                </div>
+              </div>
+
+              {mentorJustSubmitted && (
+                <p style={{ color: "#00B894", fontWeight: "bold", marginBottom: "1.5rem" }}>✓ Mentor application has been submitted and saved successfully.</p>
+              )}
+
+              <div className="view-grid" style={{ marginBottom: "1.5rem" }}>
+                <p><strong>Record ID: </strong>{viewingMentor.id}</p>
+                <p><strong>Submitted: </strong>{viewingMentor.created_at || "—"}</p>
+                {MENTORSHIP_FIELDS.map((f) => (
+                  <p key={f.key} className={f.options || (f.max && f.max >= 200) ? "full" : ""}>
+                    <strong>{f.label}: </strong>{viewingMentor[f.key] || "—"}
+                  </p>
+                ))}
+                <p className="full"><strong>Assigned Startups: </strong>{viewingMentor["Assigned Startups"] || "—"}</p>
+                <p className="full">
+                  <strong>Profile: </strong>{viewingMentor.profile_filename || "—"}{" "}
+                  {viewingMentor.profile_filename && viewingMentor.id && (
+                    <a className="no-print" href={`${BASE_URL}/mentorship-records/${viewingMentor.id}/profile`} target="_blank" rel="noreferrer">Download</a>
+                  )}
+                </p>
               </div>
             </div>
           </div>
